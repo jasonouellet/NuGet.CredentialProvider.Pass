@@ -25,7 +25,7 @@ Le provider est volontairement restreint à la source Artifactory autorisée:
 
 ## Prérequis
 
-- .NET SDK 10 (build du provider).
+- .NET SDK 10 (build du provider ; la dernière version 10.0 installée est sélectionnée par `global.json`).
 - `pass` et `gpg` installés et fonctionnels pour l’utilisateur courant.
 - Entrées `pass` existantes:
   - `jfrog/user`
