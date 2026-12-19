@@ -1,0 +1,12 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: nuget
+    directories:
+      - /src/CredentialProvider.Pass
+      - /tests/CredentialProvider.Pass.Tests
+    schedule:
+      interval: weekly
