@@ -5,11 +5,7 @@
 - Linux user profile with write access to `~/.nuget/plugins/netcore`.
 - .NET SDK installed (`dotnet`).
 - `pass` and `gpg` available in `PATH`.
-- Existing pass entries:
-  - `jfrog/user`
-  - `jfrog/token`
-- Existing NuGet source URL:
-  - `https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json`
+- A configured HTTPS source and corresponding `pass` entries, as described in the [README](./README.md#configuration).
 
 ## Build (Release)
 
@@ -21,6 +17,7 @@ dotnet publish src/CredentialProvider.Pass/CredentialProvider.Pass.csproj -c Rel
 Expected required files in publish output:
 
 - `CredentialProvider.Pass.dll`
+- `NuGet.Configuration.dll`
 - `NuGet.Protocol.dll`
 - `NuGet.Common.dll`
 - `NuGet.Versioning.dll`
@@ -71,6 +68,7 @@ Use a fresh environment and a temporary project/config:
 
 ```bash
 env -i HOME="$HOME" PATH="$PATH" DOTNET_ROOT=/usr/share/dotnet \
+  NUGET_PASS_CONFIG_FILE=/path/to/NuGet.Config \
   dotnet restore /path/to/AuthRestoreSmoke.csproj \
   --configfile /path/to/NuGet.Config \
   --no-http-cache --force -v minimal
@@ -85,7 +83,7 @@ In stderr, expect plugin lifecycle lines:
 
 ## Native command validation
 
-- `dotnet restore` (against IA feed, no cache)
+- `dotnet restore` (against a configured feed, no cache)
 - `dotnet build`
 - `dotnet test`
 - Safe tool operation example (non-destructive):
@@ -152,8 +150,8 @@ to obtain a temporary API key (no long-lived key required).
   - Ensure `pass` and `gpg` are installed and usable for the current user.
   - If GPG key is locked/unavailable, plugin fails safely (no hang expected due timeout/cancellation handling).
 - **Wrong source URL**
-  - Provider only serves:
-    `https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json`
+  - Ensure the requested HTTPS URL exactly matches a `passCredentials` entry in the configuration used by the plugin.
+  - If using `--configfile`, set `NUGET_PASS_CONFIG_FILE` to the same file.
 
 ## Upgrade
 

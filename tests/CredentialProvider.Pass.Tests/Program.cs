@@ -14,7 +14,7 @@ internal static class TestSuite
         await BootstrapProtocolTests.AuthenticationCapabilityAndUnauthorizedSourceReturnsNotFoundAsync();
         await BootstrapProtocolTests.MalformedAuthenticationPayloadIsRejectedAsync();
 
-        SourcePolicyTests.AuthorizedArtifactoryUrlIsAccepted();
+        SourcePolicyTests.ConfiguredSourceUrlIsAccepted();
         SourcePolicyTests.UnauthorizedHostnameIsRejected();
         SourcePolicyTests.UnauthorizedRepositoryPathIsRejected();
         SourcePolicyTests.HttpSchemeIsRejected();
@@ -25,6 +25,11 @@ internal static class TestSuite
         SourcePolicyTests.TrailingDotHostnameIsRejected();
         SourcePolicyTests.SubdomainImpersonationIsRejected();
         SourcePolicyTests.EncodedPathSeparatorIsRejected();
+        ConfigurationTests.LoadsMultipleSourcesAndEntries();
+        ConfigurationTests.AppliesHierarchyAndClear();
+        ConfigurationTests.RejectsInvalidConfiguration();
+        await ConfigurationTests.UsesEntriesForEachSourceAsync();
+        await ConfigurationTests.PluginReadsExplicitConfigurationAsync();
 
         await PassSecretStoreTests.SuccessfulCredentialRetrievalAsync();
         await PassSecretStoreTests.MissingPassEntryAsync();
@@ -118,72 +123,72 @@ internal static class BootstrapProtocolTests
 
 internal static class SourcePolicyTests
 {
-    private static readonly ArtifactorySourcePolicy Policy = new();
+    private static readonly SourcePolicy Policy = new([new CredentialSource(new Uri("https://packages.example.test/nuget/v3/index.json"), "feeds/example/user", "feeds/example/token")]);
 
-    public static void AuthorizedArtifactoryUrlIsAccepted()
+    public static void ConfiguredSourceUrlIsAccepted()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"));
-        Assert.True(result.IsAuthorized, "Expected URL should be authorized.");
+        var result = Policy.Find(new Uri("https://packages.example.test/nuget/v3/index.json"));
+        Assert.True(result is not null, "Expected URL should be authorized.");
     }
 
     public static void UnauthorizedHostnameIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://evil.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"));
-        Assert.True(!result.IsAuthorized, "Unexpected host should be rejected.");
+        var result = Policy.Find(new Uri("https://evil.example.test/nuget/v3/index.json"));
+        Assert.True(result is null, "Unexpected host should be rejected.");
     }
 
     public static void UnauthorizedRepositoryPathIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io/artifactory/api/nuget/v3/other/index.json"));
-        Assert.True(!result.IsAuthorized, "Unexpected path should be rejected.");
+        var result = Policy.Find(new Uri("https://packages.example.test/nuget/other/index.json"));
+        Assert.True(result is null, "Unexpected path should be rejected.");
     }
 
     public static void HttpSchemeIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("http://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"));
-        Assert.True(!result.IsAuthorized, "HTTP should be rejected.");
+        var result = Policy.Find(new Uri("http://packages.example.test/nuget/v3/index.json"));
+        Assert.True(result is null, "HTTP should be rejected.");
     }
 
     public static void UnexpectedPortIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io:8443/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"));
-        Assert.True(!result.IsAuthorized, "Unexpected port should be rejected.");
+        var result = Policy.Find(new Uri("https://packages.example.test:8443/nuget/v3/index.json"));
+        Assert.True(result is null, "Unexpected port should be rejected.");
     }
 
     public static void UserInfoIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://user@iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"));
-        Assert.True(!result.IsAuthorized, "User info should be rejected.");
+        var result = Policy.Find(new Uri("https://user@packages.example.test/nuget/v3/index.json"));
+        Assert.True(result is null, "User info should be rejected.");
     }
 
     public static void QueryIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json?x=1"));
-        Assert.True(!result.IsAuthorized, "Query should be rejected.");
+        var result = Policy.Find(new Uri("https://packages.example.test/nuget/v3/index.json?x=1"));
+        Assert.True(result is null, "Query should be rejected.");
     }
 
     public static void FragmentIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json#f"));
-        Assert.True(!result.IsAuthorized, "Fragment should be rejected.");
+        var result = Policy.Find(new Uri("https://packages.example.test/nuget/v3/index.json#f"));
+        Assert.True(result is null, "Fragment should be rejected.");
     }
 
     public static void TrailingDotHostnameIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io./artifactory/api/nuget/v3/stable-nuget-virtual/index.json"));
-        Assert.True(!result.IsAuthorized, "Trailing-dot host should be rejected.");
+        var result = Policy.Find(new Uri("https://packages.example.test./nuget/v3/index.json"));
+        Assert.True(result is null, "Trailing-dot host should be rejected.");
     }
 
     public static void SubdomainImpersonationIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io.attacker.test/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"));
-        Assert.True(!result.IsAuthorized, "Subdomain impersonation should be rejected.");
+        var result = Policy.Find(new Uri("https://packages.example.test.attacker.test/nuget/v3/index.json"));
+        Assert.True(result is null, "Subdomain impersonation should be rejected.");
     }
 
     public static void EncodedPathSeparatorIsRejected()
     {
-        var result = Policy.Evaluate(new Uri("https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual%2findex.json"));
-        Assert.True(!result.IsAuthorized, "Encoded path separators should be rejected.");
+        var result = Policy.Find(new Uri("https://packages.example.test/nuget/v3%2findex.json"));
+        Assert.True(result is null, "Encoded path separators should be rejected.");
     }
 }
 
@@ -194,7 +199,7 @@ internal static class PassSecretStoreTests
     public static async Task SuccessfulCredentialRetrievalAsync()
     {
         var store = new PassSecretStore(new FakePassExecutor(_ => new PassCommandExecutionResult(0, "my-secret\nmetadata", string.Empty)));
-        var result = await store.ReadSecretAsync("jfrog/token", DefaultReadOptions, CancellationToken.None);
+        var result = await store.ReadSecretAsync("feeds/example/token", DefaultReadOptions, CancellationToken.None);
         Assert.Equal(SecretReadStatus.Success, result.Status, "Expected successful secret retrieval.");
         Assert.Equal("my-secret", result.Secret, "Expected first line secret extraction.");
     }
@@ -202,42 +207,42 @@ internal static class PassSecretStoreTests
     public static async Task MissingPassEntryAsync()
     {
         var store = new PassSecretStore(new FakePassExecutor(_ => new PassCommandExecutionResult(1, string.Empty, "is not in the password store")));
-        var result = await store.ReadSecretAsync("jfrog/missing", DefaultReadOptions, CancellationToken.None);
+        var result = await store.ReadSecretAsync("feeds/example/missing", DefaultReadOptions, CancellationToken.None);
         Assert.Equal(SecretReadStatus.NotFound, result.Status, "Missing pass entry should map to NotFound.");
     }
 
     public static async Task EmptyCredentialAsync()
     {
         var store = new PassSecretStore(new FakePassExecutor(_ => new PassCommandExecutionResult(0, "\n", string.Empty)));
-        var result = await store.ReadSecretAsync("jfrog/empty", DefaultReadOptions, CancellationToken.None);
+        var result = await store.ReadSecretAsync("feeds/example/empty", DefaultReadOptions, CancellationToken.None);
         Assert.Equal(SecretReadStatus.Empty, result.Status, "Empty pass output should map to Empty.");
     }
 
     public static async Task PassProcessFailureAsync()
     {
         var store = new PassSecretStore(new FakePassExecutor(_ => new PassCommandExecutionResult(2, string.Empty, "gpg failed")));
-        var result = await store.ReadSecretAsync("jfrog/token", DefaultReadOptions, CancellationToken.None);
+        var result = await store.ReadSecretAsync("feeds/example/token", DefaultReadOptions, CancellationToken.None);
         Assert.Equal(SecretReadStatus.Failed, result.Status, "pass failure should map to Failed.");
     }
 
     public static async Task GpgFailureAsync()
     {
         var store = new PassSecretStore(new FakePassExecutor(_ => new PassCommandExecutionResult(1, string.Empty, "gpg: decryption failed: No secret key")));
-        var result = await store.ReadSecretAsync("jfrog/token", DefaultReadOptions, CancellationToken.None);
+        var result = await store.ReadSecretAsync("feeds/example/token", DefaultReadOptions, CancellationToken.None);
         Assert.Equal(SecretReadStatus.Failed, result.Status, "GPG failure should map to Failed.");
     }
 
     public static async Task MissingPassExecutableAsync()
     {
         var store = new PassSecretStore(new FakePassExecutor(_ => throw new Win32Exception("not found")));
-        var result = await store.ReadSecretAsync("jfrog/token", DefaultReadOptions, CancellationToken.None);
+        var result = await store.ReadSecretAsync("feeds/example/token", DefaultReadOptions, CancellationToken.None);
         Assert.Equal(SecretReadStatus.Failed, result.Status, "Missing pass executable should map to Failed.");
     }
 
     public static async Task PassTimeoutAsync()
     {
         var store = new PassSecretStore(new FakePassExecutor(_ => throw new TimeoutException("timeout")));
-        var result = await store.ReadSecretAsync("jfrog/token", DefaultReadOptions, CancellationToken.None);
+        var result = await store.ReadSecretAsync("feeds/example/token", DefaultReadOptions, CancellationToken.None);
         Assert.Equal(SecretReadStatus.TimedOut, result.Status, "Timeout should map to TimedOut.");
     }
 
@@ -246,7 +251,7 @@ internal static class PassSecretStoreTests
         using var cts = new CancellationTokenSource();
         cts.Cancel();
         var store = new PassSecretStore(new FakePassExecutor(_ => throw new OperationCanceledException(cts.Token)));
-        var result = await store.ReadSecretAsync("jfrog/token", DefaultReadOptions, cts.Token);
+        var result = await store.ReadSecretAsync("feeds/example/token", DefaultReadOptions, cts.Token);
         Assert.Equal(SecretReadStatus.Cancelled, result.Status, "Cancellation should map to Cancelled.");
     }
 
@@ -257,7 +262,7 @@ internal static class PassSecretStoreTests
         var expectedTimeout = TimeSpan.FromSeconds(90);
 
         var result = await store.ReadSecretAsync(
-            "jfrog/token",
+            "feeds/example/token",
             SecretReadOptions.Create(expectedTimeout),
             CancellationToken.None);
 
@@ -292,8 +297,8 @@ internal static class AuthenticationServiceTests
     public static async Task SuccessResponseContainsBasicCredentialsAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Success("tok123"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Success("tok123"));
 
         var service = CreateService(store, out _);
         var response = await service.GetCredentialsAsync(AuthorizedRequest(), CancellationToken.None);
@@ -307,8 +312,8 @@ internal static class AuthenticationServiceTests
     public static async Task MissingSecretReturnsNotFoundAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.NotFound("missing"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.NotFound("missing"));
 
         var service = CreateService(store, out _);
         var response = await service.GetCredentialsAsync(AuthorizedRequest(), CancellationToken.None);
@@ -319,8 +324,8 @@ internal static class AuthenticationServiceTests
     public static async Task EmptySecretReturnsNotFoundAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Empty("empty"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Empty("empty"));
 
         var service = CreateService(store, out _);
         var response = await service.GetCredentialsAsync(AuthorizedRequest(), CancellationToken.None);
@@ -331,8 +336,8 @@ internal static class AuthenticationServiceTests
     public static async Task PassFailureReturnsErrorAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Failed("pass failed"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Failed("pass failed"));
 
         var service = CreateService(store, out _);
         var response = await service.GetCredentialsAsync(AuthorizedRequest(), CancellationToken.None);
@@ -343,8 +348,8 @@ internal static class AuthenticationServiceTests
     public static async Task TimeoutReturnsErrorAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.TimedOut("timed out"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.TimedOut("timed out"));
 
         var service = CreateService(store, out _);
         var response = await service.GetCredentialsAsync(AuthorizedRequest(), CancellationToken.None);
@@ -358,7 +363,7 @@ internal static class AuthenticationServiceTests
         var service = CreateService(store, out _);
         var response = await service.GetCredentialsAsync(
             new GetAuthenticationCredentialsRequest(
-                new Uri("http://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"),
+                new Uri("http://packages.example.test/nuget/v3/index.json"),
                 isRetry: false,
                 isNonInteractive: true,
                 canShowDialog: false),
@@ -371,13 +376,13 @@ internal static class AuthenticationServiceTests
     public static async Task RetryUsesSingleLookupCycleAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Success("tok123"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Success("tok123"));
 
         var service = CreateService(store, out _);
         var response = await service.GetCredentialsAsync(
             new GetAuthenticationCredentialsRequest(
-                new Uri("https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"),
+                new Uri("https://packages.example.test/nuget/v3/index.json"),
                 isRetry: true,
                 isNonInteractive: true,
                 canShowDialog: false),
@@ -426,8 +431,8 @@ internal static class AuthenticationServiceTests
     public static async Task InteractiveRequestUsesInteractiveTimeoutAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Success("tok123"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Success("tok123"));
 
         var service = CreateService(store, out _, terminalContext: new FakeTerminalContext(hasUsableGpgTerminal: true));
         var response = await service.GetCredentialsAsync(AuthorizedRequest(isNonInteractive: false, canShowDialog: true), CancellationToken.None);
@@ -439,8 +444,8 @@ internal static class AuthenticationServiceTests
     public static async Task NonInteractiveRequestUsesNonInteractiveTimeoutAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Success("tok123"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Success("tok123"));
 
         var service = CreateService(store, out _, terminalContext: new FakeTerminalContext(hasUsableGpgTerminal: true));
         var response = await service.GetCredentialsAsync(AuthorizedRequest(isNonInteractive: true, canShowDialog: true), CancellationToken.None);
@@ -452,8 +457,8 @@ internal static class AuthenticationServiceTests
     public static async Task MissingTerminalFallsBackToNonInteractiveTimeoutAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Success("tok123"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Success("tok123"));
 
         var service = CreateService(store, out _, terminalContext: new FakeTerminalContext(hasUsableGpgTerminal: false));
         var response = await service.GetCredentialsAsync(AuthorizedRequest(isNonInteractive: false, canShowDialog: true), CancellationToken.None);
@@ -465,8 +470,8 @@ internal static class AuthenticationServiceTests
     public static async Task InteractiveTimeoutReturnsErrorAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.TimedOut("timed out"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.TimedOut("timed out"));
 
         var service = CreateService(store, out _, terminalContext: new FakeTerminalContext(hasUsableGpgTerminal: true));
         var response = await service.GetCredentialsAsync(AuthorizedRequest(isNonInteractive: false, canShowDialog: true), CancellationToken.None);
@@ -492,8 +497,8 @@ internal static class AuthenticationServiceTests
     public static async Task SuccessfulRetrievalAfterInteractiveUnlockAsync()
     {
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success("john"))
-            .With("jfrog/token", SecretReadResult.Success("tok123"));
+            .With("feeds/example/user", SecretReadResult.Success("john"))
+            .With("feeds/example/token", SecretReadResult.Success("tok123"));
 
         var service = CreateService(store, out _, terminalContext: new FakeTerminalContext(hasUsableGpgTerminal: true));
         var response = await service.GetCredentialsAsync(AuthorizedRequest(isNonInteractive: false, canShowDialog: true), CancellationToken.None);
@@ -509,8 +514,8 @@ internal static class AuthenticationServiceTests
         const string token = SyntheticSecret;
 
         var store = new FakeSecretStore()
-            .With("jfrog/user", SecretReadResult.Success(user))
-            .With("jfrog/token", SecretReadResult.Success(token));
+            .With("feeds/example/user", SecretReadResult.Success(user))
+            .With("feeds/example/token", SecretReadResult.Success(token));
 
         var service = CreateService(store, out var logOutput);
         var response = await service.GetCredentialsAsync(AuthorizedRequest(), CancellationToken.None);
@@ -530,7 +535,7 @@ internal static class AuthenticationServiceTests
         logOutput = new StringBuilder();
         var logger = new PluginStderrLogger(new StringWriter(logOutput));
         return new AuthenticationCredentialsService(
-            new ArtifactorySourcePolicy(),
+            new SourcePolicy([new CredentialSource(new Uri("https://packages.example.test/nuget/v3/index.json"), "feeds/example/user", "feeds/example/token")]),
             store,
             terminalContext ?? new FakeTerminalContext(hasUsableGpgTerminal: false),
             TimeoutPolicy,
@@ -538,7 +543,7 @@ internal static class AuthenticationServiceTests
     }
 
     private static GetAuthenticationCredentialsRequest AuthorizedRequest(bool isNonInteractive = true, bool canShowDialog = false) =>
-        new(new Uri("https://iafgprod.jfrog.io/artifactory/api/nuget/v3/stable-nuget-virtual/index.json"), isRetry: false, isNonInteractive: isNonInteractive, canShowDialog: canShowDialog);
+        new(new Uri("https://packages.example.test/nuget/v3/index.json"), isRetry: false, isNonInteractive: isNonInteractive, canShowDialog: canShowDialog);
 }
 
 internal sealed class FakePassExecutor(Func<string, PassCommandExecutionResult> behavior) : IPassCommandExecutor
@@ -609,8 +614,8 @@ internal sealed class DelayedSecretStore(SecretReadResult userResult, SecretRead
 
         return entryName switch
         {
-            "jfrog/user" => userResult,
-            "jfrog/token" => tokenResult,
+            "feeds/example/user" => userResult,
+            "feeds/example/token" => tokenResult,
             _ => SecretReadResult.NotFound("Missing")
         };
     }

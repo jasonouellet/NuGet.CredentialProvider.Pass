@@ -5,6 +5,10 @@ format, and this project adheres to [Semantic Versioning](https://semver.org/lan
 
 ## [Unreleased]
 
+### Changed
+
+- Configure authorized NuGet sources and their `pass` entries in `NuGet.Config` instead of hardcoding source.
+
 ### Added
 
 - Dependabot configuration for GitHub Actions and NuGet projects.

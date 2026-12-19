@@ -5,16 +5,14 @@ namespace CredentialProvider.Pass.Plugin.Auth;
 
 internal sealed class AuthenticationCredentialsService
 {
-    private const string UserEntry = "jfrog/user";
-    private const string TokenEntry = "jfrog/token";
     private readonly AuthenticationTimeoutPolicy _timeoutPolicy;
     private readonly ITerminalContext _terminalContext;
-    private readonly ArtifactorySourcePolicy _sourcePolicy;
+    private readonly SourcePolicy _sourcePolicy;
     private readonly ISecretStore _secretStore;
     private readonly PluginStderrLogger _logger;
 
     public AuthenticationCredentialsService(
-        ArtifactorySourcePolicy sourcePolicy,
+        SourcePolicy sourcePolicy,
         ISecretStore secretStore,
         ITerminalContext terminalContext,
         AuthenticationTimeoutPolicy timeoutPolicy,
@@ -33,22 +31,22 @@ internal sealed class AuthenticationCredentialsService
     {
         ArgumentNullException.ThrowIfNull(request);
 
-        var sourceDecision = _sourcePolicy.Evaluate(request.Uri);
-        if (!sourceDecision.IsAuthorized)
+        var source = _sourcePolicy.Find(request.Uri);
+        if (source is null)
         {
-            _logger.LogWarning($"Authentication request denied for URI '{request.Uri.GetLeftPart(UriPartial.Path)}': {sourceDecision.Reason}");
+            _logger.LogWarning("Authentication request denied: URI is outside the configured repository scope.");
             return NotFound("Requested URI is outside the configured repository scope.");
         }
 
         var readOptions = ResolveSecretReadOptions(request);
 
-        var usernameRead = await _secretStore.ReadSecretAsync(UserEntry, readOptions, cancellationToken).ConfigureAwait(false);
+        var usernameRead = await _secretStore.ReadSecretAsync(source.UsernameEntry, readOptions, cancellationToken).ConfigureAwait(false);
         if (usernameRead.Status != SecretReadStatus.Success)
         {
             return CreateFailureResponse(usernameRead, "username");
         }
 
-        var tokenRead = await _secretStore.ReadSecretAsync(TokenEntry, readOptions, cancellationToken).ConfigureAwait(false);
+        var tokenRead = await _secretStore.ReadSecretAsync(source.PasswordEntry, readOptions, cancellationToken).ConfigureAwait(false);
         if (tokenRead.Status != SecretReadStatus.Success)
         {
             return CreateFailureResponse(tokenRead, "token");

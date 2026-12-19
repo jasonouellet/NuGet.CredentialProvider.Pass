@@ -1,4 +1,5 @@
 using NuGet.Protocol.Plugins;
+using NuGet.Configuration;
 using CredentialProvider.Pass.Plugin.Auth;
 
 namespace CredentialProvider.Pass.Plugin;
@@ -54,19 +55,29 @@ internal sealed class GetOperationClaimsRequestHandler(PluginStderrLogger logger
 internal sealed class GetAuthenticationCredentialsRequestHandler(PluginStderrLogger logger)
     : RequestHandlerBase<GetAuthenticationCredentialsRequest, GetAuthenticationCredentialsResponse>
 {
-    private readonly AuthenticationCredentialsService _credentialService =
-        new(
-            sourcePolicy: new ArtifactorySourcePolicy(),
-            secretStore: new PassSecretStore(),
-            terminalContext: new ProcessTerminalContext(),
-            timeoutPolicy: AuthenticationTimeoutPolicy.Default,
-            logger: logger);
-
     protected override Task<GetAuthenticationCredentialsResponse> HandleRequestAsync(GetAuthenticationCredentialsRequest request, CancellationToken cancellationToken)
     {
         logger.LogWarning(
-            $"GetAuthenticationCredentials received for '{request.Uri.GetLeftPart(UriPartial.Path)}'. Retry={request.IsRetry}, NonInteractive={request.IsNonInteractive}, CanShowDialog={request.CanShowDialog}.");
-        return _credentialService.GetCredentialsAsync(request, cancellationToken);
+            $"GetAuthenticationCredentials received. Retry={request.IsRetry}, NonInteractive={request.IsNonInteractive}, CanShowDialog={request.CanShowDialog}.");
+        try
+        {
+            var policy = CredentialSourceConfiguration.Load(
+                Environment.CurrentDirectory,
+                Environment.GetEnvironmentVariable(CredentialSourceConfiguration.ConfigFileEnvironmentVariable));
+            var service = new AuthenticationCredentialsService(
+                policy, new PassSecretStore(), new ProcessTerminalContext(), AuthenticationTimeoutPolicy.Default, logger);
+            return service.GetCredentialsAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException or ArgumentException or NuGetConfigurationException)
+        {
+            logger.LogError($"Unable to load pass credential configuration: {ex.GetType().Name}.");
+            return Task.FromResult(new GetAuthenticationCredentialsResponse(
+                username: null,
+                password: null,
+                message: "Invalid or inaccessible pass credential configuration.",
+                authenticationTypes: null,
+                responseCode: MessageResponseCode.Error));
+        }
     }
 }
 
