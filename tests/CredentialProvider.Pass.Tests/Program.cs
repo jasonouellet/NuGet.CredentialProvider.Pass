@@ -635,12 +635,14 @@ internal sealed class PluginHarness : IAsyncDisposable
 
     public static async Task<PluginHarness> StartAsync()
     {
-        var pluginAssemblyPath = Path.GetFullPath(
-            Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "CredentialProvider.Pass", "bin", "Debug", "net10.0", "CredentialProvider.Pass.dll"));
+        var pluginAssemblyPath = Path.Combine(
+            AppContext.BaseDirectory,
+            "CredentialProvider.Pass.dll");
 
         if (!File.Exists(pluginAssemblyPath))
         {
-            throw new FileNotFoundException($"Plugin assembly not found at {pluginAssemblyPath}");
+            throw new FileNotFoundException(
+                $"Plugin assembly not found at {pluginAssemblyPath}");
         }
 
         var pluginFile = new PluginFile(
