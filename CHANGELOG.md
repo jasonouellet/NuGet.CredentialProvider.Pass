@@ -7,9 +7,10 @@ format, and this project adheres to [Semantic Versioning](https://semver.org/lan
 
 ### Added
 
-- Initial project documentation (`README.md`, `CONTRIBUTING.md`).
+- Dependabot configuration for GitHub Actions and NuGet projects.
+- Pre-commit checks for file formatting, configuration syntax, merge conflicts, and private keys.
 
-## [1.0.1] - 2026-12-17
+## [0.1.1] - 2026-12-17
 
 ### Fixed
 
@@ -20,10 +21,11 @@ format, and this project adheres to [Semantic Versioning](https://semver.org/lan
 - Preserved security guarantees (cancellation, process termination, no secret leakage).
 - Extended tests for interactive and non-interactive paths and unavailable TTYs.
 
-## [1.0.0] - 2026-12-17
+## [0.1.0] - 2026-12-17
 
 ### Added
 
+- Initial project documentation (`README.md`, `CONTRIBUTING.md`).
 - Implemented the cross-platform NuGet plugin (protocol `2.0.0`).
 - Added native NuGet discovery support (user-level, netcore).
 - Authentication via `pass`/GPG (`jfrog/user`, `jfrog/token`).
