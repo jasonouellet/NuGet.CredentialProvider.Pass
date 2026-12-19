@@ -1,14 +1,14 @@
 # Contributing
 
-Merci de contribuer à **NuGet.CredentialProvider.Pass**.
+Thank you for contributing to **NuGet.CredentialProvider.Pass**.
 
-## Principes
+## Principles
 
-- Prioriser la sécurité et la non-divulgation des secrets.
-- Conserver la compatibilité avec le protocole NuGet officiel.
-- Limiter les changements au périmètre demandé.
+- Prioritize security and prevent secret disclosure.
+- Maintain compatibility with the official NuGet protocol.
+- Keep changes within the requested scope.
 
-## Setup local
+## Local setup
 
 ```bash
 dotnet --version
@@ -16,35 +16,35 @@ dotnet build NuGet.CredentialProvider.Pass.slnx -v minimal
 dotnet run --project tests/CredentialProvider.Pass.Tests/CredentialProvider.Pass.Tests.csproj
 ```
 
-## Standards de contribution
+## Contribution standards
 
-1. Utiliser des commits **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`, `chore:`...).
-2. Ajouter/adapter les tests pour tout changement de comportement.
-3. Ne jamais introduire de secret réel dans le code, les tests, les logs, ou la doc.
-4. Ne pas modifier automatiquement les configurations globales utilisateur (NuGet, shell, pass/GPG) sans demande explicite.
+1. Use **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`, `chore:`, etc.).
+2. Add or update tests for any behavior change.
+3. Never introduce real secrets into code, tests, logs, or documentation.
+4. Do not automatically modify global user configuration (NuGet, shell, pass/GPG) without an explicit request.
 
-## Sécurité
+## Security
 
-- Ne pas logger:
-  - username
-  - token
-  - payloads sensibles
-- Préférer des secrets synthétiques en test (ex: `TEST_SECRET_DO_NOT_EXPOSE_123456789`).
-- Toute régression potentielle de fuite doit être traitée comme bloquante.
+- Do not log:
+  - usernames
+  - tokens
+  - sensitive payloads
+- Prefer synthetic secrets in tests (e.g., `TEST_SECRET_DO_NOT_EXPOSE_123456789`).
+- Treat any potential secret-leak regression as a blocker.
 
 ## Pull requests
 
-Inclure dans la PR:
+Include in the PR:
 
-- le contexte du changement,
-- les fichiers modifiés,
-- les commandes exécutées,
-- le résultat attendu/observé,
-- les impacts sécurité éventuels.
+- the context for the change,
+- the files modified,
+- the commands run,
+- the expected and observed results,
+- any security implications.
 
 ## Documentation
 
-Mettre à jour la documentation associée si besoin:
+Update related documentation as needed:
 
 - `README.md`
 - `DEPLOYMENT.md`

@@ -94,7 +94,7 @@ In stderr, expect plugin lifecycle lines:
 
 ## NuGet.org Trusted Publishing (GitHub Actions)
 
-Configuration à appliquer dans `https://www.nuget.org/account/trustedpublishing` pour ce repo:
+Configuration to apply at `https://www.nuget.org/account/trustedpublishing` for this repository:
 
 - **Policy name:** `GitHub-NuGet.CredentialProvider.Pass`
 - **Status:** `Active`
@@ -113,35 +113,35 @@ Configuration à appliquer dans `https://www.nuget.org/account/trustedpublishing
 - **Workflow file:** `publish-nuget.yml`
 - **Environment:** `nuget-org`
 
-### Mapping attendu avec le workflow GitHub
+### Expected GitHub workflow mapping
 
-Le nom du fichier de workflow doit être **exactement**:
+The workflow file name must be **exactly**:
 
-- `.github/workflows/publish-nuget.yml` (côté nuget.org: `publish-nuget.yml`)
+- `.github/workflows/publish-nuget.yml` (on nuget.org: `publish-nuget.yml`)
 
-L’environnement GitHub Actions doit correspondre:
+The GitHub Actions environment must match:
 
 - `environment: nuget-org`
 
-Pour Trusted Publishing (OIDC), le job de publication doit inclure:
+For Trusted Publishing (OIDC), the publishing job must include:
 
 - `permissions:`
   - `id-token: write`
   - `contents: read`
 
-et utiliser l’action:
+and use the action:
 
 - `NuGet/login@v1`
 
-afin d’obtenir une API key temporaire (pas de clé long-lived nécessaire).
+to obtain a temporary API key (no long-lived key required).
 
-### Vérifications recommandées
+### Recommended checks
 
-1. La policy nuget.org est `Active`.
-2. Owner/repository IDs correspondent aux IDs permanents ci-dessus.
-3. Le workflow exécuté est bien `publish-nuget.yml`.
-4. L’environnement GitHub utilisé est `nuget-org`.
-5. Le publish est lancé depuis GitHub Actions et non depuis un poste local.
+1. The nuget.org policy is `Active`.
+2. The owner and repository IDs match the permanent IDs above.
+3. The workflow being run is `publish-nuget.yml`.
+4. The GitHub environment used is `nuget-org`.
+5. Publishing is started from GitHub Actions, not a local machine.
 
 ## Troubleshooting
 
