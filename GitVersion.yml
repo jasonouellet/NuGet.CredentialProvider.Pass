@@ -1,0 +1,9 @@
+workflow: GitHubFlow/v1
+calculation:
+  tag-prefix: '[vV]?'
+  major-version-bump-message: '(?m)^[a-z]+(\([^)]+\))?!:|^BREAKING[ -]CHANGE:'
+  minor-version-bump-message: '(?m)^feat(\([^)]+\))?:'
+  patch-version-bump-message: '(?m)^(fix|perf)(\([^)]+\))?:'
+  branches:
+    main:
+      increment: Patch

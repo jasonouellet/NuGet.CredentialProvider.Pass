@@ -9,6 +9,12 @@ on:
         description: "Version à publier (ex: 1.0.2)"
         required: true
         type: string
+  workflow_call:
+    inputs:
+      version:
+        description: "Version to publish"
+        required: true
+        type: string
 
 permissions:
   contents: read
@@ -30,12 +36,18 @@ jobs:
       - name: Resolve package version
         id: version
         shell: bash
+        env:
+          REQUESTED_VERSION: ${{ inputs.version }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_EVENT_NAME}" == "release" ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
           else
-            VERSION="${{ inputs.version }}"
+            VERSION="$REQUESTED_VERSION"
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid package version."
+            exit 1
           fi
           echo "package_version=$VERSION" >> "$GITHUB_OUTPUT"
 
@@ -43,18 +55,22 @@ jobs:
         run: dotnet restore NuGet.CredentialProvider.Pass.slnx
 
       - name: Build
-        run: dotnet build NuGet.CredentialProvider.Pass.slnx -c Release --no-restore -v minimal
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+        run: dotnet build NuGet.CredentialProvider.Pass.slnx -c Release --no-restore -v minimal -p:Version="$PACKAGE_VERSION"
 
       - name: Run test harness
         run: dotnet run --project tests/CredentialProvider.Pass.Tests/CredentialProvider.Pass.Tests.csproj -c Release --no-build
 
       - name: Pack NuGet package
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
         run: |
           dotnet pack src/CredentialProvider.Pass/CredentialProvider.Pass.csproj \
             -c Release \
             -o ./artifacts/nuget \
             --no-build \
-            -p:PackageVersion=${{ steps.version.outputs.package_version }} \
+            -p:PackageVersion="$PACKAGE_VERSION" \
             -p:IncludeSymbols=true \
             -p:SymbolPackageFormat=snupkg \
             -p:EnableSourceControlManagerQueries=false
