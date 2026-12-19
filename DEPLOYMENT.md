@@ -137,7 +137,7 @@ For Trusted Publishing (OIDC), the publishing job must include:
 
 and use the action:
 
-- `NuGet/login@v1`
+- `NuGet/login` (pinned to a commit)
 
 to obtain a temporary API key (no long-lived key required).
 

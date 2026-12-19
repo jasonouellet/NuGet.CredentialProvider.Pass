@@ -23,6 +23,9 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     environment: nuget-org
+    permissions:
+      contents: read
+      id-token: write
 
     steps:
       - name: Checkout
@@ -75,18 +78,25 @@ jobs:
             -p:SymbolPackageFormat=snupkg \
             -p:EnableSourceControlManagerQueries=false
 
+      - name: NuGet login
+        id: login
+        uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
+        with:
+          user: jasonouellet
+
       - name: Push to nuget.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push ./artifacts/nuget/*.nupkg \
             --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
+            --no-symbols \
             --skip-duplicate
 
       - name: Push symbols to nuget.org
         env:
-          NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
         run: |
           dotnet nuget push ./artifacts/nuget/*.snupkg \
             --api-key "$NUGET_API_KEY" \
