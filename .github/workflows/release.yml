@@ -5,14 +5,13 @@ on:
     tags:
       - "v*"
   workflow_dispatch:
-    inputs:
-      version:
-        description: "Version à packager (ex: 1.0.2)"
-        required: true
-        type: string
 
 permissions:
   contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 jobs:
   package:
@@ -22,57 +21,104 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Setup .NET 10 SDK
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
           dotnet-version: 10.0.x
 
-      - name: Resolve package version
+      - name: Install GitVersion
+        uses: gittools/actions/gitversion/setup@389fe43e6b0189b98c40c43553070ac029304635 # v5.0.0
+        with:
+          versionSpec: 7.0.2
+
+      - name: Calculate version
+        id: gitversion
+        uses: gittools/actions/gitversion/execute@389fe43e6b0189b98c40c43553070ac029304635 # v5.0.0
+        env:
+          DO_NOT_TRACK: 1
+
+      - name: Resolve release version
         id: version
         shell: bash
+        env:
+          STABLE_VERSION: ${{ steps.gitversion.outputs.majorMinorPatch }}
         run: |
           set -euo pipefail
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             VERSION="${GITHUB_REF_NAME#v}"
+            TAG="$GITHUB_REF_NAME"
           else
-            VERSION="${{ inputs.version }}"
+            if [[ "$GITHUB_REF" != "refs/heads/main" ]]; then
+              echo "::error::Manual releases must run from main."
+              exit 1
+            fi
+            VERSION="$STABLE_VERSION"
+            TAG="v$VERSION"
+            for existing_tag in "$VERSION" "$TAG"; do
+              if git show-ref --verify --quiet "refs/tags/$existing_tag"; then
+                echo "::error::Tag $existing_tag already exists. Release a new commit instead."
+                exit 1
+              fi
+            done
+          fi
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::GitVersion returned an invalid package version."
+            exit 1
           fi
           echo "package_version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Restore
         run: dotnet restore NuGet.CredentialProvider.Pass.slnx
 
       - name: Build
-        run: dotnet build NuGet.CredentialProvider.Pass.slnx -c Release --no-restore -v minimal
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
+        run: dotnet build NuGet.CredentialProvider.Pass.slnx -c Release --no-restore -v minimal -p:Version="$PACKAGE_VERSION"
 
       - name: Run test harness
         run: dotnet run --project tests/CredentialProvider.Pass.Tests/CredentialProvider.Pass.Tests.csproj -c Release --no-build
 
       - name: Pack NuGet package
+        env:
+          PACKAGE_VERSION: ${{ steps.version.outputs.package_version }}
         run: |
           dotnet pack src/CredentialProvider.Pass/CredentialProvider.Pass.csproj \
             -c Release \
             -o ./artifacts/nuget \
             --no-build \
-            -p:PackageVersion=${{ steps.version.outputs.package_version }} \
+            -p:PackageVersion="$PACKAGE_VERSION" \
             -p:IncludeSymbols=true \
             -p:SymbolPackageFormat=snupkg \
             -p:EnableSourceControlManagerQueries=false
 
       - name: Upload package artifacts
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nuget-packages-${{ steps.version.outputs.package_version }}
           path: artifacts/nuget/*
           if-no-files-found: error
 
       - name: Create GitHub release
-        if: github.ref_type == 'tag'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5 # v3.0.6
         with:
+          tag_name: ${{ steps.version.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          prerelease: ${{ contains(steps.version.outputs.package_version, '-') }}
           generate_release_notes: true
           files: |
             artifacts/nuget/*.nupkg
             artifacts/nuget/*.snupkg
+
+  publish:
+    needs: package
+    permissions:
+      contents: read
+      id-token: write
+    uses: ./.github/workflows/publish-nuget.yml
+    with:
+      version: ${{ needs.package.outputs.package_version }}

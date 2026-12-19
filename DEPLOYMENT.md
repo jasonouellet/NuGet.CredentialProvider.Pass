@@ -92,6 +92,14 @@ In stderr, expect plugin lifecycle lines:
 
 ## NuGet.org Trusted Publishing (GitHub Actions)
 
+### Release version and approval
+
+The Release workflow uses GitVersion 7 and the GitHub Flow configuration in `GitVersion.yml`. On `main`, `feat` commits increment the minor version, `fix` and `perf` commits increment the patch version, and a breaking-change marker increments the major version. Other commits default to a patch increment. Existing version tags, with or without a `v` prefix, provide the baseline.
+
+Run the Release workflow manually on `main` to build a stable version, create its `v`-prefixed tag and GitHub release, and start the NuGet publishing workflow. A manually pushed `v`-prefixed tag can also trigger a release; the tag supplies the package version, including any prerelease suffix. A manual release is rejected if its version tag already exists.
+
+NuGet publishing uses the `nuget-org` environment. Configure required reviewers in the repository's **Settings > Environments > nuget-org** to require approval. Administrators can bypass the approval if administrator bypass is enabled.
+
 Configuration to apply at `https://www.nuget.org/account/trustedpublishing` for this repository:
 
 - **Policy name:** `GitHub-NuGet.CredentialProvider.Pass`
@@ -129,7 +137,7 @@ For Trusted Publishing (OIDC), the publishing job must include:
 
 and use the action:
 
-- `NuGet/login@v1`
+- `NuGet/login` (pinned to a commit)
 
 to obtain a temporary API key (no long-lived key required).
 
