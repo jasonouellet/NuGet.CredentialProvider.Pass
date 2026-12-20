@@ -1,35 +1,38 @@
-# NuGet.CredentialProvider.Pass
+# CredentialProvider.Pass
 
-A cross-platform NuGet authentication provider for Linux/WSL, based on `pass` and GPG, with no shell wrapper and no credentials stored in `NuGet.Config`.
+CredentialProvider.Pass is a NuGet authentication plugin for Linux and WSL. It retrieves credentials from [`pass`](https://www.passwordstore.org/) for explicitly configured HTTPS package sources, without storing those credentials in `NuGet.Config`.
 
-## Purpose
+## Requirements
 
-Enable native authentication for:
+- .NET SDK 10.
+- NuGet 6.13 or later for automatic plugin discovery from `PATH` (included with .NET SDK 10).
+- `pass` and GPG installed and configured for the current user.
+- A username and password or token stored as separate `pass` entries.
 
-- `dotnet restore`
-- `dotnet build`
-- `dotnet test`
-- `dotnet tool install`
+The first line of each entry is used as the credential.
 
-The provider serves only sources explicitly configured in `NuGet.Config`.
+## Installation
 
-## Features
+Install the tool for the current user:
 
-- Official NuGet plugin protocol (`2.0.0`) via `NuGet.Protocol.Plugins`.
-- Native NuGet discovery (user-level installation in `~/.nuget/plugins/netcore`).
-- Configurable `pass` entries for each source's username and password or token.
-- Strict URI validation (scheme/host/path/port/userinfo/query/fragment).
-- Defensive handling: timeouts, cancellation, controlled errors, and no secret leakage in logs.
+```bash
+dotnet tool install --global CredentialProvider.Pass
+```
 
-## Prerequisites
+For a prerelease, add `--prerelease` or specify `--version` with the desired version. Ensure the global tools directory (normally `~/.dotnet/tools`) is in `PATH`. NuGet discovers the installed `nuget-plugin-pass` executable there; no manual plugin registration is needed.
 
-- .NET SDK 10 (to build the provider; `global.json` selects the latest installed 10.0 version).
-- `pass` and `gpg` installed and working for the current user.
-- Existing `pass` entries for each configured source.
+See the [deployment guide](https://github.com/jasonouellet/NuGet.CredentialProvider.Pass/blob/main/DEPLOYMENT.md) for upgrades, removal, and troubleshooting.
 
 ## Configuration
 
-Add your source and its `pass` entry paths to `NuGet.Config`:
+Create the `pass` entries interactively, for example:
+
+```bash
+pass insert nuget/private-user
+pass insert nuget/private-token
+```
+
+Add your package source and its `pass` entry paths to `NuGet.Config`:
 
 ```xml
 <configuration>
@@ -46,36 +49,25 @@ Add your source and its `pass` entry paths to `NuGet.Config`:
 </configuration>
 ```
 
-In `passCredentials`, `value` is the exact HTTPS source URL, and `username` and `password` are paths in `pass`, not the secrets themselves. Add one entry per source; URLs must be unique. Only requests matching the configured host, port and path receive credentials. HTTP, userinfo, query strings, fragments and encoded path separators are rejected.
+The `username` and `password` values are paths in `pass`, not the credentials themselves. Add one entry per source; source URLs must be unique. The plugin supplies credentials only for an HTTPS request matching the configured host, port, and path. URLs containing user information, query strings, fragments, or encoded path separators are rejected.
 
-The plugin loads the usual NuGet configuration hierarchy starting at its working directory. NuGet does not pass its `--configfile` argument to plugins, and the working directory may differ from the project directory. When using an explicit file or when the hierarchy differs, set `NUGET_PASS_CONFIG_FILE` to that file and pass the same file to NuGet:
+The plugin loads the NuGet configuration hierarchy starting at its working directory. NuGet does not pass its `--configfile` argument to plugins, and their working directory may differ from the project directory. When using an explicit configuration file, set `NUGET_PASS_CONFIG_FILE` to the same file:
 
 ```bash
 NUGET_PASS_CONFIG_FILE=/path/to/NuGet.Config dotnet restore --configfile /path/to/NuGet.Config
 ```
 
-The explicit file is loaded on its own, without merging the hierarchy. A missing explicit file or invalid configuration is reported as an error; an unconfigured source is declined without accessing `pass`.
+The explicit file is loaded without merging the hierarchy. A missing file or invalid configuration is reported as an error; an unconfigured source is declined without accessing `pass`.
 
-## Build and tests
+## Security
 
-```bash
-dotnet build NuGet.CredentialProvider.Pass.slnx -v minimal
-dotnet run --project tests/CredentialProvider.Pass.Tests/CredentialProvider.Pass.Tests.csproj
-```
+Credentials are passed to NuGet through its plugin authentication protocol and are not written to `NuGet.Config` or logs. See the [deployment guide](https://github.com/jasonouellet/NuGet.CredentialProvider.Pass/blob/main/DEPLOYMENT.md#security-limitations) for limitations and troubleshooting.
 
-## Deployment
+## Project
 
-Full guide: [`DEPLOYMENT.md`](./DEPLOYMENT.md)
-
-Publishing to nuget.org: see the **Trusted Publishing (GitHub Actions)** section in [`DEPLOYMENT.md`](./DEPLOYMENT.md).
-
-## Security summary
-
-- No credentials stored in `NuGet.Config`.
-- No persistent environment variables for credentials.
-- Logs written to `stderr` without exposing secrets.
-- Credentials are transmitted only in the official NuGet protocol response.
+- [Contributing and local development](https://github.com/jasonouellet/NuGet.CredentialProvider.Pass/blob/main/CONTRIBUTING.md)
+- [Changelog](https://github.com/jasonouellet/NuGet.CredentialProvider.Pass/blob/main/CHANGELOG.md)
 
 ## License
 
-To be determined.
+Licensed under the [MIT License](https://github.com/jasonouellet/NuGet.CredentialProvider.Pass/blob/main/LICENSE).

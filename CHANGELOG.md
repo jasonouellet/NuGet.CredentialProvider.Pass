@@ -5,6 +5,13 @@ format, and this project adheres to [Semantic Versioning](https://semver.org/lan
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-20
+
+### Changed
+
+- Improve the published package's README and metadata.
+- Package the provider as a .NET tool discoverable by NuGet on `PATH`.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added
