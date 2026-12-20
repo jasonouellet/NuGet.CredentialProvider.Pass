@@ -60,6 +60,23 @@ Include in the PR:
 
 The Release workflow uses GitVersion 7 and the GitHub Flow configuration in `GitVersion.yml`. On `main`, `feat` commits increment the minor version, `fix` and `perf` commits increment the patch version, and a breaking-change marker increments the major version. Other commits default to a patch increment. Existing version tags, with or without a `v` prefix, provide the baseline.
 
+### Verify versions locally
+
+The final CI step checks that GitVersion's `MajorMinorPatch` matches both the project's `<Version>` and the first version heading after `[Unreleased]` in `CHANGELOG.md`. To run the same check from the repository root, install GitVersion 7.0.2 in the ignored `.tmp` directory if it is not already there:
+
+```bash
+dotnet tool install GitVersion.Tool --tool-path ./.tmp/gitversion --version 7.0.2
+```
+
+Then calculate and validate the version:
+
+```bash
+CALCULATED_VERSION="$(DO_NOT_TRACK=1 ./.tmp/gitversion/dotnet-gitversion --show-variable MajorMinorPatch)" \
+  python3 tests/validate_versions.py
+```
+
+The check requires Python 3 and a complete Git history with the version tags. If it fails, compare the calculated version with `<Version>` in `src/CredentialProvider.Pass/CredentialProvider.Pass.csproj` and the latest version heading in `CHANGELOG.md`, then correct any mismatch. GitVersion uses the current commit and branch; a pull request's CI merge commit may calculate a different version.
+
 Run the Release workflow manually on `main` to build a stable version, create its `v`-prefixed tag and GitHub release, and start NuGet publishing. A manually pushed `v`-prefixed tag can also trigger a release; the tag supplies the package version, including any prerelease suffix. A manual release is rejected if its version tag already exists.
 
 NuGet publishing uses the `nuget-org` environment. Configure required reviewers in **Settings > Environments > nuget-org** to require approval. Administrators can bypass approval if administrator bypass is enabled.
