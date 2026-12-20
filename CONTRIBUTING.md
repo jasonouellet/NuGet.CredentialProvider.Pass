@@ -14,7 +14,11 @@ Thank you for contributing to **NuGet.CredentialProvider.Pass**.
 dotnet --version
 dotnet build NuGet.CredentialProvider.Pass.slnx -v minimal
 dotnet run --project tests/CredentialProvider.Pass.Tests/CredentialProvider.Pass.Tests.csproj
+dotnet pack src/CredentialProvider.Pass/CredentialProvider.Pass.csproj -c Release -o ./artifacts/nuget
+python3 tests/tool_installation.py ./artifacts/nuget/*.nupkg
 ```
+
+The tool installation test requires Linux or WSL, Python 3, and OpenSSL. Pass exactly one `.nupkg` if the output directory contains multiple versions. The test installs it into a temporary directory and tests discovery and authentication against a local HTTPS feed using synthetic credentials.
 
 Install [pre-commit](https://pre-commit.com/#installation), then enable and run the checks:
 

@@ -7,7 +7,8 @@ format, and this project adheres to [Semantic Versioning](https://semver.org/lan
 
 ### Changed
 
-- Document source-based installation and improve the published package's README and metadata.
+- Improve the published package's README and metadata.
+- Package the provider as a .NET tool discoverable by NuGet on `PATH`.
 
 ## [0.2.0] - 2026-12-19
 

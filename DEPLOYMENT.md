@@ -1,134 +1,53 @@
-# CredentialProvider.Pass - User Deployment Guide
+# CredentialProvider.Pass - Deployment Guide
 
 ## Prerequisites
 
-- Linux user profile with write access to `~/.nuget/plugins/netcore`.
-- .NET SDK 10 installed (`dotnet`).
-- `pass` and `gpg` available in `PATH`.
+- Linux or WSL with .NET SDK 10.
+- `pass` and GPG installed and configured for the current user.
 - A configured HTTPS source and corresponding `pass` entries, as described in the [README](./README.md#configuration).
 
-## Build (Release)
+## Install
 
 ```bash
-git clone https://github.com/jasonouellet/NuGet.CredentialProvider.Pass.git
-cd NuGet.CredentialProvider.Pass
-dotnet publish src/CredentialProvider.Pass/CredentialProvider.Pass.csproj -c Release -o .tmp/deploy/publish
+dotnet tool install --global CredentialProvider.Pass
 ```
 
-Keep the entire publish output together, including the `.deps.json`, `.runtimeconfig.json`, and dependency DLLs. The `.nupkg` is not a self-contained plugin installation.
+For a prerelease, add `--prerelease`, or use `--version` with a specific version. Ensure the global tools directory, normally `~/.dotnet/tools`, is in `PATH`. NuGet 6.13 and later discover the `nuget-plugin-pass` executable from `PATH`; .NET SDK 10 includes a compatible NuGet client. Restart the shell if needed after installing the SDK or updating `PATH`.
 
-## Installation (current user only)
+If you previously installed this provider manually under `~/.nuget/plugins/netcore/CredentialProvider.Pass`, remove that old installation after verifying the tool works, to avoid loading two copies. Do not remove unrelated plugins.
 
-Install location (NuGet netcore convention-based discovery):
+## Verify discovery
 
-- `~/.nuget/plugins/netcore/CredentialProvider.Pass/`
-- Entry point: `~/.nuget/plugins/netcore/CredentialProvider.Pass/CredentialProvider.Pass.dll`
-
-Safe staged install with backup:
+Check that `command -v nuget-plugin-pass` finds the tool. Then restore a project using a configured private source:
 
 ```bash
-set -euo pipefail
-umask 077
-
-DEPLOY_ROOT="$HOME/.nuget/plugins/netcore"
-PLUGIN_NAME="CredentialProvider.Pass"
-TARGET_DIR="$DEPLOY_ROOT/$PLUGIN_NAME"
-WORK_DIR="$PWD/.tmp/deploy"
-PUBLISH_DIR="$WORK_DIR/publish"
-STAGE_DIR="$WORK_DIR/stage/$PLUGIN_NAME"
-BACKUP_ROOT="$WORK_DIR/backups"
-
-mkdir -p "$DEPLOY_ROOT" "$WORK_DIR" "$BACKUP_ROOT"
-rm -rf "$WORK_DIR/stage"
-mkdir -p "$WORK_DIR/stage"
-cp -a "$PUBLISH_DIR" "$STAGE_DIR"
-
-find "$STAGE_DIR" -type d -exec chmod 700 {} +
-find "$STAGE_DIR" -type f -exec chmod 600 {} +
-
-if [ -d "$TARGET_DIR" ]; then
-  ts=$(date -u +%Y%m%dT%H%M%SZ)
-  mv "$TARGET_DIR" "$BACKUP_ROOT/${PLUGIN_NAME}-$ts"
-fi
-
-TMP_TARGET="$DEPLOY_ROOT/.${PLUGIN_NAME}.new"
-rm -rf "$TMP_TARGET"
-mv "$STAGE_DIR" "$TMP_TARGET"
-mv "$TMP_TARGET" "$TARGET_DIR"
-```
-
-## Automatic discovery validation (no `NUGET_PLUGIN_PATHS`)
-
-Use a fresh environment and a temporary project/config:
-
-```bash
-env -i HOME="$HOME" PATH="$PATH" DOTNET_ROOT=/usr/share/dotnet \
-  NUGET_PASS_CONFIG_FILE=/path/to/NuGet.Config \
-  dotnet restore /path/to/AuthRestoreSmoke.csproj \
+NUGET_PASS_CONFIG_FILE=/path/to/NuGet.Config \
+  dotnet restore /path/to/project.csproj \
   --configfile /path/to/NuGet.Config \
   --no-http-cache --force -v minimal
 ```
 
-In stderr, expect plugin lifecycle lines:
+The private feed must actually request authentication for NuGet to invoke the plugin. Plugin lifecycle messages are written to stderr.
 
-- `Plugin process starting in NuGet protocol mode.`
-- `Handshake complete. Negotiated protocol version: 2.0.0.`
-- `GetOperationClaims received...`
-- `GetAuthenticationCredentials received...`
+## Update and uninstall
 
-## Native command validation
+```bash
+dotnet tool update --global CredentialProvider.Pass
+dotnet tool uninstall --global CredentialProvider.Pass
+```
 
-- `dotnet restore` (against a configured feed, no cache)
-- `dotnet build`
-- `dotnet test`
-- Safe tool operation example (non-destructive):
-  - `dotnet tool install <nonexistent-id> --tool-path <temp-dir> --configfile <temp-NuGet.Config>`
-  - Expected: not-found package error, with plugin invocation visible in stderr.
+Use `--prerelease` when updating to the latest prerelease. To select an older version, use `dotnet tool update --global CredentialProvider.Pass --version <version> --allow-downgrade`. Versions published before the package became a .NET tool cannot be installed this way.
+
+Uninstalling the tool does not remove `NuGet.Config` or `pass`/GPG data.
 
 ## Troubleshooting
 
-- **401 with plugin not invoked**
-  - Ensure provider exists under `~/.nuget/plugins/netcore/CredentialProvider.Pass/`.
-  - Ensure entry point file is `.dll`, not only apphost executable.
-- **`pass`/GPG failure**
-  - Ensure `pass` and `gpg` are installed and usable for the current user.
-  - If GPG key is locked/unavailable, plugin fails safely (no hang expected due timeout/cancellation handling).
-- **Wrong source URL**
-  - Ensure the requested HTTPS URL exactly matches a `passCredentials` entry in the configuration used by the plugin.
-  - If using `--configfile`, set `NUGET_PASS_CONFIG_FILE` to the same file.
-
-## Upgrade
-
-1. Publish new Release artifacts.
-2. Stage into a new directory.
-3. Move current install to backup.
-4. Atomically move new staged directory into:
-   `~/.nuget/plugins/netcore/CredentialProvider.Pass`.
-
-## Rollback
-
-If backup exists under `.tmp/deploy/backups/CredentialProvider.Pass-<timestamp>`:
-
-```bash
-set -euo pipefail
-DEPLOY_ROOT="$HOME/.nuget/plugins/netcore"
-PLUGIN_NAME="CredentialProvider.Pass"
-TARGET_DIR="$DEPLOY_ROOT/$PLUGIN_NAME"
-BACKUP_DIR="/absolute/path/to/CredentialProvider.Pass-<timestamp>"
-
-[ -d "$BACKUP_DIR" ]
-rm -rf "$TARGET_DIR"
-mv "$BACKUP_DIR" "$TARGET_DIR"
-```
-
-This only affects this provider and does not change:
-
-- `NuGet.Config`
-- `pass`/GPG data
-- repository configuration
+- **Plugin not invoked:** check `command -v nuget-plugin-pass`, the `PATH` available to the NuGet process, and the NuGet client version. Environment variables that explicitly select plugins can affect discovery.
+- **`pass`/GPG failure:** ensure `pass` and `gpg` are installed and usable for the current user. If the GPG key is locked or unavailable, the plugin applies timeouts and reports the failure.
+- **Wrong source URL:** ensure the requested HTTPS URL matches a `passCredentials` entry in the configuration used by the plugin. If using `--configfile`, set `NUGET_PASS_CONFIG_FILE` to the same file.
 
 ## Security limitations
 
-- Credentials are transmitted only inside the official NuGet auth protocol response.
-- Credentials exist in process memory as managed strings (cannot be guaranteed zeroized by runtime).
-- Plugin cannot control downstream redirect behavior once credentials are handed to NuGet client.
+- Credentials are transmitted only inside the official NuGet authentication protocol response.
+- Credentials exist in process memory as managed strings and cannot be guaranteed to be zeroized by the runtime.
+- The plugin cannot control downstream redirect behavior once credentials are handed to the NuGet client.

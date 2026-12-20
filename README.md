@@ -5,6 +5,7 @@ CredentialProvider.Pass is a NuGet authentication plugin for Linux and WSL. It r
 ## Requirements
 
 - .NET SDK 10.
+- NuGet 6.13 or later for automatic plugin discovery from `PATH` (included with .NET SDK 10).
 - `pass` and GPG installed and configured for the current user.
 - A username and password or token stored as separate `pass` entries.
 
@@ -12,9 +13,15 @@ The first line of each entry is used as the credential.
 
 ## Installation
 
-The NuGet package does not currently install or register the plugin and does not contain all runtime dependencies. Do not use `dotnet add package` or `dotnet tool install` to install it.
+Install the tool for the current user:
 
-Build from source and install the complete publish output for the current user instead. See the [installation and deployment guide](https://github.com/jasonouellet/NuGet.CredentialProvider.Pass/blob/main/DEPLOYMENT.md) for the commands, discovery checks, upgrades, and rollback.
+```bash
+dotnet tool install --global CredentialProvider.Pass
+```
+
+For a prerelease, add `--prerelease` or specify `--version` with the desired version. Ensure the global tools directory (normally `~/.dotnet/tools`) is in `PATH`. NuGet discovers the installed `nuget-plugin-pass` executable there; no manual plugin registration is needed.
+
+See the [deployment guide](https://github.com/jasonouellet/NuGet.CredentialProvider.Pass/blob/main/DEPLOYMENT.md) for upgrades, removal, and troubleshooting.
 
 ## Configuration
 
