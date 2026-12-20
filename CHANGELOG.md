@@ -5,6 +5,10 @@ format, and this project adheres to [Semantic Versioning](https://semver.org/lan
 
 ## [Unreleased]
 
+### Changed
+
+- Document source-based installation and improve the published package's README and metadata.
+
 ## [0.2.0] - 2026-12-19
 
 ### Added

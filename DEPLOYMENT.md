@@ -1,26 +1,21 @@
-# NuGet.CredentialProvider.Pass - User Deployment Guide
+# CredentialProvider.Pass - User Deployment Guide
 
 ## Prerequisites
 
 - Linux user profile with write access to `~/.nuget/plugins/netcore`.
-- .NET SDK installed (`dotnet`).
+- .NET SDK 10 installed (`dotnet`).
 - `pass` and `gpg` available in `PATH`.
 - A configured HTTPS source and corresponding `pass` entries, as described in the [README](./README.md#configuration).
 
 ## Build (Release)
 
 ```bash
-cd ~/NuGet.CredentialProvider.Pass
+git clone https://github.com/jasonouellet/NuGet.CredentialProvider.Pass.git
+cd NuGet.CredentialProvider.Pass
 dotnet publish src/CredentialProvider.Pass/CredentialProvider.Pass.csproj -c Release -o .tmp/deploy/publish
 ```
 
-Expected required files in publish output:
-
-- `CredentialProvider.Pass.dll`
-- `NuGet.Configuration.dll`
-- `NuGet.Protocol.dll`
-- `NuGet.Common.dll`
-- `NuGet.Versioning.dll`
+Keep the entire publish output together, including the `.deps.json`, `.runtimeconfig.json`, and dependency DLLs. The `.nupkg` is not a self-contained plugin installation.
 
 ## Installation (current user only)
 
@@ -89,65 +84,6 @@ In stderr, expect plugin lifecycle lines:
 - Safe tool operation example (non-destructive):
   - `dotnet tool install <nonexistent-id> --tool-path <temp-dir> --configfile <temp-NuGet.Config>`
   - Expected: not-found package error, with plugin invocation visible in stderr.
-
-## NuGet.org Trusted Publishing (GitHub Actions)
-
-### Release version and approval
-
-The Release workflow uses GitVersion 7 and the GitHub Flow configuration in `GitVersion.yml`. On `main`, `feat` commits increment the minor version, `fix` and `perf` commits increment the patch version, and a breaking-change marker increments the major version. Other commits default to a patch increment. Existing version tags, with or without a `v` prefix, provide the baseline.
-
-Run the Release workflow manually on `main` to build a stable version, create its `v`-prefixed tag and GitHub release, and start the NuGet publishing workflow. A manually pushed `v`-prefixed tag can also trigger a release; the tag supplies the package version, including any prerelease suffix. A manual release is rejected if its version tag already exists.
-
-NuGet publishing uses the `nuget-org` environment. Configure required reviewers in the repository's **Settings > Environments > nuget-org** to require approval. Administrators can bypass the approval if administrator bypass is enabled.
-
-Configuration to apply at `https://www.nuget.org/account/trustedpublishing` for this repository:
-
-- **Policy name:** `GitHub-NuGet.CredentialProvider.Pass`
-- **Status:** `Active`
-- **Package owner:** `jasonouellet`
-- **Scopes:**
-  - Push new packages and package versions
-  - Stage packages
-  - Unlist or relist package versions
-- **Glob Patterns / Packages:**
-  - `*`
-  - `*-alpha`
-  - `*-pre-release`
-- **Publisher:** `GitHubActions`
-- **Repository Owner:** `jasonouellet` (`#6521261`)
-- **Repository:** `NuGet.CredentialProvider.Pass` (`#1500946295`)
-- **Workflow file:** `publish-nuget.yml`
-- **Environment:** `nuget-org`
-
-### Expected GitHub workflow mapping
-
-The workflow file name must be **exactly**:
-
-- `.github/workflows/publish-nuget.yml` (on nuget.org: `publish-nuget.yml`)
-
-The GitHub Actions environment must match:
-
-- `environment: nuget-org`
-
-For Trusted Publishing (OIDC), the publishing job must include:
-
-- `permissions:`
-  - `id-token: write`
-  - `contents: read`
-
-and use the action:
-
-- `NuGet/login` (pinned to a commit)
-
-to obtain a temporary API key (no long-lived key required).
-
-### Recommended checks
-
-1. The nuget.org policy is `Active`.
-2. The owner and repository IDs match the permanent IDs above.
-3. The workflow being run is `publish-nuget.yml`.
-4. The GitHub environment used is `nuget-org`.
-5. Publishing is started from GitHub Actions, not a local machine.
 
 ## Troubleshooting
 

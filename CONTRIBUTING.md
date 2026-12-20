@@ -52,6 +52,27 @@ Include in the PR:
 - the expected and observed results,
 - any security implications.
 
+## Releases and NuGet.org publishing
+
+The Release workflow uses GitVersion 7 and the GitHub Flow configuration in `GitVersion.yml`. On `main`, `feat` commits increment the minor version, `fix` and `perf` commits increment the patch version, and a breaking-change marker increments the major version. Other commits default to a patch increment. Existing version tags, with or without a `v` prefix, provide the baseline.
+
+Run the Release workflow manually on `main` to build a stable version, create its `v`-prefixed tag and GitHub release, and start NuGet publishing. A manually pushed `v`-prefixed tag can also trigger a release; the tag supplies the package version, including any prerelease suffix. A manual release is rejected if its version tag already exists.
+
+NuGet publishing uses the `nuget-org` environment. Configure required reviewers in **Settings > Environments > nuget-org** to require approval. Administrators can bypass approval if administrator bypass is enabled.
+
+Configure an active policy on [nuget.org Trusted Publishing](https://www.nuget.org/account/trustedpublishing):
+
+- **Package owner:** `jasonouellet`
+- **Scope:** Push new packages and package versions
+- **Glob Patterns / Packages:** `CredentialProvider.Pass` (covers stable and prerelease versions)
+- **Publisher:** GitHub Actions
+- **Repository owner:** `jasonouellet` (`#6521261`)
+- **Repository:** `NuGet.CredentialProvider.Pass` (`#1500946295`)
+- **Workflow file:** `publish-nuget.yml`
+- **Environment:** `nuget-org`
+
+The publishing job grants `id-token: write` and uses `NuGet/login` to obtain a temporary API key. The action's `user` must be the NuGet.org username of the policy creator, not an email address. If login fails, verify that the policy is active and that the user, repository, workflow, and environment match.
+
 ## Documentation
 
 Update related documentation as needed:
